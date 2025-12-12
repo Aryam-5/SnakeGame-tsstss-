@@ -1,0 +1,354 @@
+
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Snake Rescue</title>
+<style>
+  body { font-family: sans-serif; margin: 0; display: flex; flex-direction: column; align-items: center; }
+  .screen { display: flex; flex-direction: column; justify-content: center; align-items: center; height: 100vh; width: 100%; background-color: #a6dbdf; }
+  button { font-size: 20px; margin: 10px; cursor: pointer; padding: 10px 20px; }
+  canvas { background-color: #a7d7c5; border: 2px solid #333; display: block; margin: auto; }
+  .controls { margin-top: 10px; display: grid; grid-template-columns: repeat(3, 60px); grid-template-rows: repeat(2, 60px); gap: 5px; }
+  .empty { visibility: hidden; }
+
+  #metricsBtn, #closeGame {
+    position: absolute;
+    right: 10px;
+    padding: 8px 15px;
+    font-size: 16px;
+    z-index: 5;
+    background: #00796b;
+    color: white;
+    border: none;
+    border-radius: 6px;
+  }
+
+  #metricsBtn { top: 10px; }
+  #closeGame { top: 50px; }
+
+  /* شاشة المؤشرات */
+  #metricsScreen {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100vh;
+    background: rgba(0,0,0,0.85);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    color:white;
+    z-index: 10;
+  }
+
+  #metricsBox {
+    background: #004d40;
+    padding: 20px;
+    border-radius: 10px;
+    text-align: center;
+    width: 80%;
+    max-width: 400px;
+  }
+</style>
+</head>
+<body>
+
+<!-- شاشة البداية -->
+<div id="startScreen" class="screen">
+  <h1>SNAKE RESCUE</h1>
+  <button id="startBtn">Start</button>
+</div>
+
+<!-- شاشة اختيار المستوى -->
+<div id="levelScreen" class="screen" style="display:none;">
+  <h2>Select Level</h2>
+  <button class="levelBtn" data-level="1">Level 1 (Easy)</button>
+  <button class="levelBtn" data-level="2">Level 2 (Medium)</button>
+  <button class="levelBtn" data-level="3">Level 3 (Hard)</button>
+</div>
+
+<!-- اللعبة -->
+<div style="position:relative;">
+  <button id="metricsBtn" style="display:none;">Metrics</button>
+  <button id="closeGame" style="display:none;">Exit Game</button>
+
+  <canvas id="gameCanvas" width="400" height="400" style="display:none;"></canvas>
+</div>
+
+<div class="controls">
+  <div class="empty"></div>
+  <button id="up">↑</button>
+  <div class="empty"></div>
+  <button id="left">←</button>
+  <div class="empty"></div>
+  <button id="right">→</button>
+  <div class="empty"></div>
+  <button id="down">↓</button>
+  <div class="empty"></div>
+</div>
+
+<!-- شاشة مؤشرات النجاح -->
+<div id="metricsScreen">
+  <div id="metricsBox">
+    <h2>Success Metrics</h2>
+    <div id="metricsData"></div>
+    <button id="closeMetrics">Close</button>
+  </div>
+</div>
+
+<script type="module">
+  // Import the functions you need from the SDKs you need
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
+  //import { getAnalytics } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-analytics.js";
+  import { getFirestore, collection, addDoc } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
+  
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyAD3c0-hP7fnqiRAfFYyiGqR54-V2VoMhA",
+    authDomain: "snakegame-ada27.firebaseapp.com",
+    projectId: "snakegame-ada27",
+    storageBucket: "snakegame-ada27.firebasestorage.app",
+    messagingSenderId: "815601952718",
+    appId: "1:815601952718:web:19cbb9a7bdda6c9814ed9f",
+    measurementId: "G-STW6NKHHRJ"
+  };
+
+  // Initialize Firebase
+  const app = initializeApp(firebaseConfig);
+  //const analytics = getAnalytics(app);
+ const db=getFirestore(app);
+
+ 
+  async function saveMetrics(level, score, time) {
+  try {
+    await addDoc(collection(db, "metrics"), {
+      level: level,
+      score: score,
+      time: time
+    });
+    console.log("Data saved to cloud");
+  } catch (e) {
+    console.error("Error adding document: ", e);
+  }
+}
+
+  
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const grid = 20;
+let snake = [];
+let items = [];
+let score = 0;
+let level = 1;
+let targetScore = 10;
+let timeLeft = 60;
+let gameStarted = false;
+let timerInterval;
+let levelTimeStart = 0;
+
+// مؤشرات النجاح
+let successMetrics = {
+  level1: {playersCompleted: 0, totalScore: 0, totalTime: 0},
+  level2: {playersCompleted: 0, totalScore: 0, totalTime: 0},
+  level3: {playersCompleted: 0, totalScore: 0, totalTime: 0}
+};
+
+// شاشات
+const startScreen = document.getElementById('startScreen');
+const levelScreen = document.getElementById('levelScreen');
+const metricsBtn = document.getElementById("metricsBtn");
+const closeGameBtn = document.getElementById("closeGame");
+const metricsScreen = document.getElementById("metricsScreen");
+const metricsData = document.getElementById("metricsData");
+const closeMetrics = document.getElementById("closeMetrics");
+
+// ====== زر الميتريكس ======
+metricsBtn.addEventListener("click", () => {
+  metricsScreen.style.display = "flex";
+
+  function avg(value, players){
+    return players===0 ? 0 : (value/players).toFixed(1);
+  }
+
+  const completedAll = Math.min(
+    successMetrics.level1.playersCompleted,
+    successMetrics.level2.playersCompleted,
+    successMetrics.level3.playersCompleted
+  );
+
+  metricsData.innerHTML = `
+    <p><strong>Level 1:</strong> Completed: ${successMetrics.level1.playersCompleted}, Avg Score: ${avg(successMetrics.level1.totalScore, successMetrics.level1.playersCompleted)}, Avg Time: ${avg(successMetrics.level1.totalTime, successMetrics.level1.playersCompleted)}s</p>
+    <p><strong>Level 2:</strong> Completed: ${successMetrics.level2.playersCompleted}, Avg Score: ${avg(successMetrics.level2.totalScore, successMetrics.level2.playersCompleted)}, Avg Time: ${avg(successMetrics.level2.totalTime, successMetrics.level2.playersCompleted)}s</p>
+    <p><strong>Level 3:</strong> Completed: ${successMetrics.level3.playersCompleted}, Avg Score: ${avg(successMetrics.level3.totalScore, successMetrics.level3.playersCompleted)}, Avg Time: ${avg(successMetrics.level3.totalTime, successMetrics.level3.playersCompleted)}s</p>
+    <p><strong>Players who completed all levels:</strong> ${completedAll}</p>
+  `;
+});
+
+function saveSuccessMetrics() {
+  localStorage.setItem("successMetrics", JSON.stringify(successMetrics));
+}
+
+function loadSuccessMetrics() {
+  const data = localStorage.getItem("successMetrics");
+  if (data) {
+    return JSON.parse(data);
+  }
+  return successMetrics;
+}
+
+closeMetrics.addEventListener("click", () => {
+  metricsScreen.style.display = "none";
+});
+
+// ====== زر الخروج من اللعبة ======
+closeGameBtn.addEventListener("click", () => {
+  gameStarted = false;
+  clearInterval(timerInterval);
+
+  canvas.style.display = "none";
+  metricsBtn.style.display = "none";
+  closeGameBtn.style.display = "none";
+
+  levelScreen.style.display = "flex";
+});
+
+// إعداد لعبة جديدة
+function initGame(){
+  snake = [{x: 200, y: 200}];
+  items = [];
+  for(let i=0;i<5;i++) items.push(randomItem());
+  score = 0;
+
+  switch(level){
+    case 1: timeLeft = 40; targetScore = 15; break;
+    case 2: timeLeft = 30; targetScore = 15; break;
+    case 3: timeLeft = 20; targetScore = 15; break;
+  }
+  levelTimeStart = timeLeft;
+}
+
+// توليد عنصر
+function randomItem(){
+  let item;
+  do {
+    item = { x: Math.floor(Math.random()*20)*grid, y: Math.floor(Math.random()*20)*grid };
+  } while(snake.some(seg=>seg.x===item.x && seg.y===item.y));
+  return item;
+}
+
+// رسم اللعبة
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  if(!gameStarted) return;
+
+  ctx.fillStyle = '#00695c';
+  snake.forEach(seg=>ctx.fillRect(seg.x, seg.y, grid-1, grid-1));
+
+  ctx.fillStyle = '#ffeb3b';
+  items.forEach(item=>ctx.fillRect(item.x, item.y, grid-1, grid-1));
+
+  ctx.fillStyle = '#000';
+  ctx.font = '16px Arial';
+  ctx.fillText('Score: '+score, 10,20);
+  ctx.fillText('Level: '+level, 10,40);
+  ctx.fillText('Time: '+timeLeft, 10,60);
+
+  if(score>=targetScore){
+    ctx.fillStyle='red';
+    ctx.font='30px Arial';
+    ctx.fillText('You Win!',120,200);
+    endLevel();
+  }
+}
+
+// تحريك الثعبان
+function moveSnake(dx,dy){
+  if(!gameStarted) return;
+  const head = {x:snake[0].x+dx, y:snake[0].y+dy};
+  snake.unshift(head);
+
+  items.forEach((item,i)=>{
+    if(head.x===item.x && head.y===item.y){
+      score++;
+      items[i]=randomItem();
+    }
+  });
+
+  snake.pop();
+  draw();
+}
+
+document.getElementById('up').onclick = ()=>moveSnake(0,-grid);
+document.getElementById('down').onclick = ()=>moveSnake(0,grid);
+document.getElementById('left').onclick = ()=>moveSnake(-grid,0);
+document.getElementById('right').onclick = ()=>moveSnake(grid,0);
+
+document.addEventListener('keydown', e=>{
+  if(e.key==='ArrowUp') moveSnake(0,-grid);
+  if(e.key==='ArrowDown') moveSnake(0,grid);
+  if(e.key==='ArrowLeft') moveSnake(-grid,0);
+  if(e.key==='ArrowRight') moveSnake(grid,0);
+});
+
+// البدء
+document.getElementById('startBtn').addEventListener('click',()=>{
+  startScreen.style.display='none';
+  levelScreen.style.display='flex';
+});
+
+// اختيار المستوى
+document.querySelectorAll('.levelBtn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    level = parseInt(btn.getAttribute('data-level'));
+    levelScreen.style.display='none';
+
+    canvas.style.display='block';
+    metricsBtn.style.display='block';
+    closeGameBtn.style.display='block';
+
+    gameStarted=true;
+    initGame();
+    startTimer();
+    draw();
+  });
+});
+
+// عداد الوقت
+function startTimer(){
+  clearInterval(timerInterval);
+  timerInterval = setInterval(()=>{
+    timeLeft--;
+    if(timeLeft<=0){
+      ctx.fillStyle='red';
+      ctx.font='30px Arial';
+      ctx.fillText('You Lose!',120,200);
+      endLevel();
+      return;
+    }
+    draw();
+  },1000);
+}
+
+// إنهاء المستوى
+function endLevel(){
+  clearInterval(timerInterval);
+  const key = 'level'+level;
+  successMetrics[key].playersCompleted++;
+  successMetrics[key].totalScore += score;
+  successMetrics[key].totalTime += (levelTimeStart - timeLeft);
+
+  saveSuccessMetrics();
+  console.log("Metrics updated and saved", successMetrics[key]);
+  gameStarted=false;
+
+  saveMetrics(level,score,levelTimeStart-timeLeft);
+}
+
+draw();
+</script>
+</body>
+</html>
