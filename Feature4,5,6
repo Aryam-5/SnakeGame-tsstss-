@@ -1,0 +1,33 @@
+
+//Component 3: Levels & Timer
+ //• Features:
+//4. Timer per level
+//5. Multiple levels
+//6. Win/Lose messages
+
+function startTimer(){
+  timerInterval = setInterval(()=>{
+    timeLeft--;
+    if(timeLeft <= 0){
+      ctx.fillText('You Lose!', 120, 200);
+      endLevel();
+    }
+    draw();
+  },1000);
+}
+
+// Level selection
+document.querySelectorAll('.levelBtn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    level = parseInt(btn.dataset.level);
+    initGame();
+  });
+});
+
+// Win message
+if(score >= targetScore){
+  ctx.fillStyle='red';
+  ctx.font='30px Arial';
+  ctx.fillText('You Win!', 120, 200);
+  endLevel();
+}
