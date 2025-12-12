@@ -1,0 +1,34 @@
+
+//Component 1: Snake & Movement
+ //• Features:
+ //1. Player controls snake
+ //2. Collect items
+
+// Keyboard controls
+document.addEventListener('keydown', e => {
+  if(e.key==='ArrowUp') moveSnake(0,-grid);
+  if(e.key==='ArrowDown') moveSnake(0,grid);
+  if(e.key==='ArrowLeft') moveSnake(-grid,0);
+  if(e.key==='ArrowRight') moveSnake(grid,0);
+});
+
+// On-screen buttons
+document.getElementById('up').onclick = ()=>moveSnake(0,-grid);
+document.getElementById('down').onclick = ()=>moveSnake(0,grid);
+document.getElementById('left').onclick = ()=>moveSnake(-grid,0);
+document.getElementById('right').onclick = ()=>moveSnake(grid,0);
+
+function moveSnake(dx,dy){
+  const head = {x: snake[0].x+dx, y: snake[0].y+dy};
+  snake.unshift(head);
+
+  items.forEach((item,i)=>{
+    if(head.x===item.x && head.y===item.y){
+      score++;
+      items[i] = randomItem();
+    }
+  });
+
+  snake.pop();
+  draw();
+}
