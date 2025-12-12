@@ -1,0 +1,41 @@
+
+//Component 4: Game Start & Items
+// • Features:
+//7. Start screen
+//8. Random items
+//9. Track success metrics
+
+<div id="startScreen" class="screen">
+  <h1>SNAKE RESCUE</h1>
+  <button id="startBtn">Start</button>
+</div>
+
+<script>
+document.getElementById('startBtn').addEventListener('click', ()=>{
+  startScreen.style.display = 'none';
+  levelScreen.style.display = 'flex';
+});
+</script>
+
+function randomItem(){
+  let item;
+  do {
+    item = { x: Math.floor(Math.random()*20)*grid, y: Math.floor(Math.random()*20)*grid };
+  } while(snake.some(seg => seg.x === item.x && seg.y === item.y));
+  return item;
+}
+
+let successMetrics = {
+  level1: {playersCompleted:0, totalScore:0, totalTime:0},
+  level2: {playersCompleted:0, totalScore:0, totalTime:0},
+  level3: {playersCompleted:0, totalScore:0, totalTime:0}
+};
+
+function endLevel(){
+  const key = 'level'+level;
+  successMetrics[key].playersCompleted++;
+  successMetrics[key].totalScore += score;
+  successMetrics[key].totalTime += levelTimeStart - timeLeft;
+
+  saveMetrics(level, score, levelTimeStart - timeLeft); // Firebase
+}
