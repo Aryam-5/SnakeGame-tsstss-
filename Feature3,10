@@ -1,0 +1,10 @@
+
+Component 2: Game UI & Display
+ • Features:
+3. Display current score
+10. Display current level name
+
+ctx.fillStyle = '#000';
+ctx.font = '16px Arial';
+ctx.fillText('Score: '+score, 10,20);
+ctx.fillText('Level: '+level, 10,40);
